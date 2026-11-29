@@ -9,35 +9,39 @@ import org.springframework.web.client.RestClient;
 @Configuration
 public class RestClientConfig {
 
-    @Bean
+    @Bean("productRestClient")
     public RestClient productRestClient(
             RestClient.Builder builder,
-            @Value("${product.service.url}") String url) {
+            @Value("${product.service.url}") String baseUrl) {
 
         return builder
-                .baseUrl(url)
+                .baseUrl(baseUrl)
                 .requestFactory(requestFactory())
                 .build();
     }
 
-    @Bean
+    @Bean("inventoryRestClient")
     public RestClient inventoryRestClient(
             RestClient.Builder builder,
-            @Value("${inventory.service.url}") String url) {
+            @Value("${inventory.service.url}") String baseUrl) {
 
         return builder
-                .baseUrl(url)
+                .baseUrl(baseUrl)
                 .requestFactory(requestFactory())
                 .build();
     }
 
+    /**
+     *
+     * @return SimpleClientHttpRequestFactory
+     */
     private SimpleClientHttpRequestFactory requestFactory() {
 
         SimpleClientHttpRequestFactory factory =
                 new SimpleClientHttpRequestFactory();
 
-        factory.setConnectTimeout(2000); // Connection timeout - 2 seconds Establishing a connection
-        factory.setReadTimeout(3000); // Read timeout 3 seconds - Waiting for response data
+        factory.setConnectTimeout(2000);
+        factory.setReadTimeout(3000);
 
         return factory;
     }

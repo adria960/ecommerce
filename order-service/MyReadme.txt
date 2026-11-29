@@ -202,3 +202,7 @@ Hibernate: insert into order_items (order_id,price,quantity,sku_code) values (?,
  Expose operational endpoints only to authorized users in production.
  ---------------------------------------
 
+Zipkin
+aporder console log for POST
+
+2026-11-29T02:23:05.519+01:00  INFO 29040 --- [vice-producer-1] [order-service,726478c7b43ed4404c71c7f77c21ed3e,c04f66de1ccd73d7] c.ecommerce.producer.OrderEventProducer  : Order event published: ecf6a4d3-ffd5-4b11-a590-e633fb9ea4f0, partition: 2, offset: 0

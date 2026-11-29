@@ -37,8 +37,16 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: admin
     volumes:
       - grafana-data:/var/lib/grafana
+      
+  zipkin:
+    image: openzipkin/zipkin:3.4.3
+    container_name: ecommerce-zipkin
+    ports:
+      - "9411:9411"       
 
 volumes:
   keycloak-data:
   prometheus-data:
   grafana-data:
+
+   
