@@ -3,20 +3,20 @@ package com.ecommerce.service;
 import com.ecommerce.client.InventoryClient;
 import com.ecommerce.client.ProductClient;
 import com.ecommerce.dto.*;
-import com.ecommerce.event.OrderPlacedEvent;
 import com.ecommerce.exception.InsufficientStockException;
 import com.ecommerce.exception.InvalidOrderException;
 import com.ecommerce.exception.OrderNotFoundException;
 import com.ecommerce.mapper.OrderMapper;
 import com.ecommerce.model.Order;
 import com.ecommerce.model.OrderStatus;
-import com.ecommerce.producer.OrderEventProducer;
 import com.ecommerce.repository.OrderRepository;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
  * OrderService now acts as an orchestrator for order creation.
@@ -29,20 +29,16 @@ public class OrderService {
     private final InventoryClient inventoryClient;
     private final OrderPersistenceService orderPersistenceService;
 
-    private final OrderEventProducer orderEventProducer;
-
     public OrderService(
             OrderRepository orderRepository,
             ProductClient productClient,
             InventoryClient inventoryClient,
-            OrderPersistenceService orderPersistenceService,
-            OrderEventProducer orderEventProducer) {
+            OrderPersistenceService orderPersistenceService) {
 
         this.orderRepository = orderRepository;
         this.productClient = productClient;
         this.inventoryClient = inventoryClient;
         this.orderPersistenceService = orderPersistenceService;
-        this.orderEventProducer = orderEventProducer;
     }
 
     /**
@@ -50,12 +46,54 @@ public class OrderService {
      * @param request
      * @return OrderResponse
      */
+//    public OrderResponse createOrder(OrderRequest request) {
+//
+//        // 1. Validate order
+//        validateOrder(request);
+//
+//        List<PricedOrderItem> pricedItems = new ArrayList<>();
+//
+//        // 2. Retrieve product details and check availability
+//        for (OrderItemRequest item : request.items()) {
+//
+//            ProductResponse product =
+//                    productClient.getProduct(item.skuCode());
+//
+//            boolean available = inventoryClient.isInStock(
+//                    item.skuCode(), item.quantity());
+//
+//            if (!available) {
+//                throw new InsufficientStockException(
+//                        item.skuCode());
+//            }
+//
+//            pricedItems.add(new PricedOrderItem(
+//                    item.skuCode(),
+//                    item.quantity(),
+//                    product.price()
+//            ));
+//        }
+//
+//        // 3. Create Order entity
+//        Order order =
+//                OrderMapper.toEntity(request, pricedItems);
+//
+//        // 4. Save Order and OutboxEvent atomically
+//        Order savedOrder =
+//                orderPersistenceService.saveOrder(order);
+//
+//        // 5. Return response
+//        return OrderMapper.toResponse(savedOrder);
+//    }
+
     public OrderResponse createOrder(OrderRequest request) {
 
+        // 1. Validate order
         validateOrder(request);
 
         List<PricedOrderItem> pricedItems = new ArrayList<>();
 
+        // 2. Retrieve product details and check availability
         for (OrderItemRequest item : request.items()) {
 
             ProductResponse product =
@@ -76,24 +114,9 @@ public class OrderService {
             ));
         }
 
-        // *** Save Order in LOCAL DATABASE TRANSACTION
-        OrderResponse response =
-                orderPersistenceService.saveOrder(
-                        request, pricedItems);
-
-        OrderPlacedEvent event = new OrderPlacedEvent(
-                UUID.randomUUID().toString(),
-                response.id(),
-                response.orderNumber(),
-                response.customerId(),
-                response.totalAmount(),
-                response.createdAt()
-        );
-
-        // Publish Order for Notif service
-        orderEventProducer.publishOrderPlaced(event);
-
-        return response;
+        // 3. Save Order and OutboxEvent atomically
+        return orderPersistenceService.saveOrder(
+                request, pricedItems);
     }
 
     @Transactional(readOnly = true)

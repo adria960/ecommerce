@@ -1,9 +1,11 @@
 package com.ecommerce.service;
 
 import com.ecommerce.dto.*;
+import com.ecommerce.event.OrderPlacedEvent;
 import com.ecommerce.mapper.OrderMapper;
 import com.ecommerce.model.Order;
 import com.ecommerce.model.OrderStatus;
+import com.ecommerce.outbox.OutboxService;
 import com.ecommerce.repository.OrderRepository;
 
 import org.springframework.stereotype.Service;
@@ -14,18 +16,18 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * This service is responsible for persisting the order within a local database transaction.
- */
 @Service
 public class OrderPersistenceService {
 
     private final OrderRepository orderRepository;
+    private final OutboxService outboxService;
 
     public OrderPersistenceService(
-            OrderRepository orderRepository) {
+            OrderRepository orderRepository,
+            OutboxService outboxService) {
 
         this.orderRepository = orderRepository;
+        this.outboxService = outboxService;
     }
 
     @Transactional
@@ -33,6 +35,7 @@ public class OrderPersistenceService {
             OrderRequest request,
             List<PricedOrderItem> pricedItems) {
 
+        // 1. Create and initialize Order
         Order order = OrderMapper.toEntity(
                 request, pricedItems);
 
@@ -41,8 +44,23 @@ public class OrderPersistenceService {
         order.setCreatedAt(Instant.now());
         order.setTotalAmount(calculateTotal(pricedItems));
 
+        // 2. Save Order
         Order savedOrder = orderRepository.save(order);
 
+        // 3. Create OrderPlacedEvent
+        OrderPlacedEvent event = new OrderPlacedEvent(
+                UUID.randomUUID().toString(),
+                savedOrder.getId(),
+                savedOrder.getOrderNumber(),
+                savedOrder.getCustomerId(),
+                savedOrder.getTotalAmount(),
+                savedOrder.getCreatedAt()
+        );
+
+        // 4. Save Outbox event within the same transaction
+        outboxService.saveOrderPlacedEvent(event);
+
+        // 5. Return response
         return OrderMapper.toResponse(savedOrder);
     }
 
@@ -55,24 +73,3 @@ public class OrderPersistenceService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }
-
-/*
-    6. Transaction boundaries – Architectural decision
-    Previously, we had:
-    @Transactional
-    public OrderResponse createOrder(OrderRequest request) {
-        // Validation
-        // Order creation
-        // Database persistence
-    }
-
-    If we simply add REST calls inside this method, the transaction would also remain open while waiting for remote services.
-
-    Approach 1 — Long-running transaction - Txn remains open during network calls.
-    All in Txn ----> Validate -> Product REST -> Inventory REST -> Save
-
-    Approach 2 — Short database transaction -
-   ONLY Save is in Txn -----> Validate -> Product REST -> Inventory REST -> Save
-
-    We will implement Approach 2 by separating order orchestration from transactional persistence.
- */

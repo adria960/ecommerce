@@ -1,9 +1,17 @@
 spring:
   application:
     name: order-service
+
+outbox:
+  publisher:
+    delay-ms: 5000
+
   kafka:
-    template:
-      observation-enabled: true
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+
 
 management:
   endpoints:

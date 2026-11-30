@@ -1,0 +1,62 @@
+Transactional Outbox verification
+15. Scenario A – Normal operation
+Start all our existing application components, including Kafka and Keycloak.
+
+    Create an order using Postman with a valid CUSTOMER token.
+
+    POST http://localhost:8080/api/orders
+    {
+        "customerId": "C001",
+        "items": [
+            {
+                "skuCode": "LAPTOP-001",
+                "quantity": 2
+            }
+        ]
+    }
+ Expected response: 201 Created.
+
+ Check the MySQL orderdb database:
+        SELECT
+            id,
+            aggregate_id,
+            event_type,
+            created_at,
+            published_at
+        FROM outbox_events
+        ORDER BY created_at DESC;
+
+        After successful Kafka publication, published_at should contain a timestamp.
+        Notification Service should receive the event as before.
+
+
+        !!! aggregate_id (outbox_events) = number_id (orders)
+ So aggregate_id is a generic name originating from DDD, while orderNumber is our specific business identifier.
+ If we later implement Payment or Shipment events using the same Outbox structure, aggregateId could contain a payment number or shipment number instead.
+ That is why we use the generic name aggregateId rather than orderNumber in the Outbox entity.
+
+
+16. Scenario B – Kafka unavailable
+This is our most important verification.
+
+Stop only Kafka:
+            docker compose stop kafka
+
+
+Keep all Spring Boot applications running.
+
+Submit another valid order through Postman.
+
+Expected response: 201 Created, because order creation no longer depends on immediate Kafka availability.
+
+            Check the Outbox table:
+            SELECT *
+            FROM outbox_events
+            WHERE published_at IS NULL;
+
+The event should exist with published_at = NULL.
+
+Restart Kafka:
+            docker compose start kafka
+
+The scheduled publisher will retry the pending event.
