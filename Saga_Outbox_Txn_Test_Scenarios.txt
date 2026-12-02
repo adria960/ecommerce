@@ -1,0 +1,145 @@
+42. Scenario A – Successful order
+Assume that Inventory Service contains:
+SKU	Available quantity
+LAPTOP-001	10
+
+POST http://localhost:8080/api/orders
+{
+    "customerId": "C001",
+    "items": [
+        {
+            "skuCode": "LAPTOP-001",
+            "quantity": 2
+        }
+    ]
+}
+
+
+Expected initial response:
+{
+    "id": 1,
+    "orderNumber": "generated-order-number",
+    "customerId": "C001",
+    "status": "PENDING"
+}
+
+
+This is an abbreviated example of our existing OrderResponse.
+
+After both Outbox publishers have processed their events, execute:
+
+GET http://localhost:8080/api/orders/1
+
+Use the actual order ID returned from the POST request.
+
+Expected results:
+Component	Result
+Order status	CONFIRMED
+Inventory quantity	8
+Inventory reservation	Successful
+Order Service Outbox	OrderCreatedEvent and OrderPlacedEvent published
+Inventory Service Outbox	InventoryResultEvent published
+Notification Service	Confirmation processed
+
+Allow several seconds for asynchronous processing.
+43. Scenario B – Insufficient inventory
+Create an order for more products than are currently available.
+{
+    "customerId": "C001",
+    "items": [
+        {
+            "skuCode": "LAPTOP-001",
+            "quantity": 100
+        }
+    ]
+}
+
+
+Expected results:
+Component	Result
+Initial HTTP response	201 Created
+Initial order status	PENDING
+Final order status	CANCELLED
+Inventory quantity	Unchanged
+Reservation result	Rejected
+Notification	No confirmation event
+
+Notice that insufficient inventory no longer produces an immediate synchronous error response.
+
+It becomes an asynchronously processed business outcome.
+44. Scenario C – Inventory Service unavailable
+Stop Inventory Service, leaving Kafka and the other services running.
+
+Create a valid order.
+
+Expected results:
+- Order is saved with status PENDING.
+- OrderCreatedEvent is published to Kafka.
+- Inventory reservation does not occur yet.
+- No confirmation notification is sent.
+Restart Inventory Service.
+
+It should consume the pending Kafka event and complete the reservation process.
+45. Scenario D – Kafka unavailable
+Stop Kafka:
+docker compose stop kafka
+
+
+Create an order.
+
+Expected results:
+Component	Result
+Order	PENDING
+Outbox event	PENDING
+Inventory	Unchanged
+Notification	Not sent
+
+Restart Kafka:
+docker compose start kafka
+
+
+The Outbox Publisher publishes the pending event, and the Saga continues.
+
+This demonstrates how Transactional Outbox supports reliable Saga execution.
+46. Scenario E – Concurrent orders
+Set the available quantity for LAPTOP-001 to five units.
+
+Submit two orders, each requesting four units.
+
+Expected final results:
+One orderCONFIRMED
+4 units reserved
+
+
+Other orderCANCELLED
+Insufficient inventory
+
+
+
+Final available inventory1 unit
+No overselling
+Pessimistic locking ensures that the inventory checks and updates occur consistently within the database transactions.
+47. Database verification
+Order database
+SELECT id, order_number, status, total_amount
+FROM orders
+ORDER BY id DESC;
+
+
+Inventory database
+SELECT *
+FROM inventory_reservations
+ORDER BY created_at DESC;
+
+
+Both databases
+SELECT aggregate_id,
+       event_type,
+       status,
+       created_at,
+       published_at
+FROM outbox_events
+ORDER BY created_at DESC;
+
+
+These queries allow us to follow the complete Saga across both independent databases.

@@ -46,46 +46,6 @@ public class OrderService {
      * @param request
      * @return OrderResponse
      */
-//    public OrderResponse createOrder(OrderRequest request) {
-//
-//        // 1. Validate order
-//        validateOrder(request);
-//
-//        List<PricedOrderItem> pricedItems = new ArrayList<>();
-//
-//        // 2. Retrieve product details and check availability
-//        for (OrderItemRequest item : request.items()) {
-//
-//            ProductResponse product =
-//                    productClient.getProduct(item.skuCode());
-//
-//            boolean available = inventoryClient.isInStock(
-//                    item.skuCode(), item.quantity());
-//
-//            if (!available) {
-//                throw new InsufficientStockException(
-//                        item.skuCode());
-//            }
-//
-//            pricedItems.add(new PricedOrderItem(
-//                    item.skuCode(),
-//                    item.quantity(),
-//                    product.price()
-//            ));
-//        }
-//
-//        // 3. Create Order entity
-//        Order order =
-//                OrderMapper.toEntity(request, pricedItems);
-//
-//        // 4. Save Order and OutboxEvent atomically
-//        Order savedOrder =
-//                orderPersistenceService.saveOrder(order);
-//
-//        // 5. Return response
-//        return OrderMapper.toResponse(savedOrder);
-//    }
-
     public OrderResponse createOrder(OrderRequest request) {
 
         // 1. Validate order
@@ -93,19 +53,11 @@ public class OrderService {
 
         List<PricedOrderItem> pricedItems = new ArrayList<>();
 
-        // 2. Retrieve product details and check availability
+        // 2. Retrieve product details and prices
         for (OrderItemRequest item : request.items()) {
 
             ProductResponse product =
                     productClient.getProduct(item.skuCode());
-
-            boolean available = inventoryClient.isInStock(
-                    item.skuCode(), item.quantity());
-
-            if (!available) {
-                throw new InsufficientStockException(
-                        item.skuCode());
-            }
 
             pricedItems.add(new PricedOrderItem(
                     item.skuCode(),
@@ -167,7 +119,7 @@ public class OrderService {
     }
 
     /**
-     *
+     * Order Validation
      * @param request
      */
     private void validateOrder(OrderRequest request) {

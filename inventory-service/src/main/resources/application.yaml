@@ -2,6 +2,39 @@ spring:
   application:
     name: inventory-service
 
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      properties:
+        enable.idempotence: true
+    template:
+      observation-enabled: true
+
+    consumer:
+      group-id: inventory-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+
+      properties:
+        spring.json.trusted.packages: com.ecommerce.event
+        spring.json.value.default.type: com.ecommerce.event.OrderCreatedEvent
+        spring.json.use.type.headers: false
+
+    listener:
+      ack-mode: record
+      observation-enabled: true
+
+outbox:
+  publisher:
+    delay-ms: 5000
+#
 management:
   endpoints:
     web:

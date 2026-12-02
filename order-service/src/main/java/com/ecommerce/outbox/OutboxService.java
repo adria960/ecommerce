@@ -1,58 +1,60 @@
 package com.ecommerce.outbox;
 
-import com.ecommerce.event.OrderPlacedEvent;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-@Slf4j
 @Service
 public class OutboxService {
 
-    private final OutboxRepository outboxEventRepository;
+    private final OutboxRepository repository;
     private final ObjectMapper objectMapper;
 
     public OutboxService(
-            OutboxRepository outboxEventRepository,
+            OutboxRepository repository,
             ObjectMapper objectMapper) {
 
-        this.outboxEventRepository = outboxEventRepository;
+        this.repository = repository;
         this.objectMapper = objectMapper;
     }
 
-    // MANDATORY - It ensures that the Outbox operation executes inside an already existing transaction.
     @Transactional(propagation = Propagation.MANDATORY)
-    public void saveOrderPlacedEvent(OrderPlacedEvent event) {
+    public void saveEvent(
+            String eventId,
+            String aggregateId,
+            String topic,
+            Object event) {
 
         try {
             String payload =
                     objectMapper.writeValueAsString(event);
 
             OutboxEvent outboxEvent = new OutboxEvent(
-                    event.eventId(),
-                    event.orderNumber(),
-                    "OrderPlacedEvent",
-                    "order-placed",
+                    eventId,
+                    aggregateId,
+                    event.getClass().getSimpleName(),
+                    topic,
                     payload
             );
-            log.info("outboxEvent {}", outboxEvent);
 
-            outboxEventRepository.save(outboxEvent);
+            repository.save(outboxEvent);
 
-        } catch (JsonProcessingException e) {
+        } catch (JsonProcessingException ex) {
             throw new IllegalStateException(
-                    "Could not serialize outbox event", e);
+                    "Cannot serialize outbox event", ex);
         }
     }
 }
 
 /*
     Why Propagation.MANDATORY?
-    It ensures that the Outbox operation executes inside an already existing transaction.
+    It requires an existing database transaction.
 
-    If someone invokes this method without an active transaction, Spring throws an exception.
-    This prevents accidentally persisting the order and its event in separate transactions.
+    If a developer accidentally calls saveEvent() outside a transaction, Spring throws an exception.
+
+    This helps enforce the main rule of Transactional Outbox: business changes and their corresponding events must be persisted together.
+
  */

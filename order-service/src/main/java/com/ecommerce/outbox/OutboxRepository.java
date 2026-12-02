@@ -8,7 +8,7 @@ public interface OutboxRepository
         extends JpaRepository<OutboxEvent, String> {
 
     List<OutboxEvent>
-    findTop10ByStatusOrderByCreatedAtAsc(
+    findTop100ByStatusOrderByCreatedAtAsc(
             OutboxStatus status);
 }
 

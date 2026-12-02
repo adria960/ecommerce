@@ -11,3 +11,4 @@ public class OrderServiceApplication {
     }
 
 }
+// Outbox entity, enum, repository, scheduling configuration and publisher into Inventory Service.

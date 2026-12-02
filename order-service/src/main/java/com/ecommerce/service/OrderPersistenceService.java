@@ -1,13 +1,16 @@
 package com.ecommerce.service;
 
 import com.ecommerce.dto.*;
-import com.ecommerce.event.OrderPlacedEvent;
+import com.ecommerce.event.OrderCreatedEvent;
+import com.ecommerce.event.OrderItemEvent;
 import com.ecommerce.mapper.OrderMapper;
 import com.ecommerce.model.Order;
 import com.ecommerce.model.OrderStatus;
 import com.ecommerce.outbox.OutboxService;
 import com.ecommerce.repository.OrderRepository;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,6 +21,9 @@ import java.util.UUID;
 
 @Service
 public class OrderPersistenceService {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(OrderPersistenceService.class);
 
     private final OrderRepository orderRepository;
     private final OutboxService outboxService;
@@ -47,20 +53,36 @@ public class OrderPersistenceService {
         // 2. Save Order
         Order savedOrder = orderRepository.save(order);
 
-        // 3. Create OrderPlacedEvent
-        OrderPlacedEvent event = new OrderPlacedEvent(
-                UUID.randomUUID().toString(),
-                savedOrder.getId(),
+        // 3. Prepare event items for inventory reservation
+        List<OrderItemEvent> items =
+                savedOrder.getItems()
+                        .stream()
+                        .map(item -> new OrderItemEvent(
+                                item.getSkuCode(),
+                                item.getQuantity()))
+                        .toList();
+
+        // 4. Create OrderCreatedEvent
+        String eventId = UUID.randomUUID().toString();
+
+        OrderCreatedEvent event = new OrderCreatedEvent(
+                eventId,
                 savedOrder.getOrderNumber(),
-                savedOrder.getCustomerId(),
-                savedOrder.getTotalAmount(),
-                savedOrder.getCreatedAt()
+                items
         );
 
-        // 4. Save Outbox event within the same transaction
-        outboxService.saveOrderPlacedEvent(event);
+        // 5. Save OutboxEvent in the same transaction
+        outboxService.saveEvent(
+                eventId,
+                savedOrder.getOrderNumber(),
+                "order-created",
+                event
+        );
 
-        // 5. Return response
+        log.info("Order and Outbox event prepared for commit: {}",
+                savedOrder.getOrderNumber());
+
+        // 6. Return response
         return OrderMapper.toResponse(savedOrder);
     }
 

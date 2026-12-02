@@ -16,4 +16,22 @@ public class KafkaTopicConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic orderCreatedTopic() {
+
+        return TopicBuilder.name("order-created")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic inventoryResultTopic() {
+
+        return TopicBuilder.name("inventory-result")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
 }
